@@ -41,6 +41,7 @@ import {
   withdrawalFeeRulesPayload
 } from 'app/products/charges/models/withdrawal-fee-rules';
 import { WithdrawalFeeRulesFieldsComponent } from '../withdrawal-fee-rules-fields/withdrawal-fee-rules-fields.component';
+import { resetStaleChargeCaps, supportsChargeCaps } from '../models/charge-caps';
 
 /**
  * Edit Charge component.
@@ -235,6 +236,7 @@ export class EditChargeComponent implements OnInit {
     }
     addChargeAmortization(this.chargeForm, this.chargeData, this.destroyRef, this.chargeData);
     addWithdrawalFeeRules(this.chargeForm, this.destroyRef, this.chargeData);
+    resetStaleChargeCaps(this.chargeForm, 'edit', this.destroyRef);
   }
 
   /** Charge calculation types allowed for the selected charge time type. */
@@ -252,6 +254,10 @@ export class EditChargeComponent implements OnInit {
       this.chargeForm.get('chargeTimeType').value,
       this.chargeForm.get('chargeCalculationType').value
     );
+  }
+
+  showMinMaxCap(): boolean {
+    return supportsChargeCaps(this.chargeForm, 'edit');
   }
 
   /** Free withdrawals and payment type rules, while the charge is a savings withdrawal fee. */
@@ -314,10 +320,10 @@ export class EditChargeComponent implements OnInit {
     if (charges.taxGroupId.value === '') {
       delete charges.taxGroupId;
     }
-    if (!charges.minCap) {
+    if (!this.showMinMaxCap() || !charges.minCap) {
       delete charges.minCap;
     }
-    if (!charges.maxCap) {
+    if (!this.showMinMaxCap() || !charges.maxCap) {
       delete charges.maxCap;
     }
     this.productsService.updateCharge(this.chargeData.id.toString(), charges).subscribe((response: any) => {

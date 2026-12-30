@@ -61,6 +61,64 @@ describe('CreateChargeComponent - down payment fee', () => {
     return component;
   }
 
+  it.each([
+    { calculationType: 1, supportsCaps: false },
+    { calculationType: 2, supportsCaps: true },
+    { calculationType: 3, supportsCaps: false },
+    { calculationType: 4, supportsCaps: false },
+    { calculationType: 5, supportsCaps: true }
+  ])(
+    'submits caps only when loan calculation type $calculationType supports them',
+    ({ calculationType, supportsCaps }) => {
+      const component = createComponent(calculationType === 5 ? 12 : 2);
+      component.chargeForm.patchValue(
+        { chargeCalculationType: calculationType, minCap: 10, maxCap: 100 },
+        { emitEvent: false }
+      );
+
+      component.submit();
+
+      const request = TestBed.inject(ProductsService).createCharge as jest.Mock;
+      const payload = request.mock.calls[0][0];
+      if (supportsCaps) {
+        expect(payload).toMatchObject({ minCap: 10, maxCap: 100 });
+      } else {
+        expect(payload).not.toHaveProperty('minCap');
+        expect(payload).not.toHaveProperty('maxCap');
+      }
+      expect(component.showMinMaxCap()).toBe(supportsCaps);
+    }
+  );
+
+  it('clears stale caps and their validation errors when switching calculation types', () => {
+    const component = createComponent(2);
+    component.chargeForm.controls.chargeCalculationType.setValue(2);
+    component.chargeForm.patchValue({ minCap: 100, maxCap: 10 });
+    expect(component.chargeForm.controls.maxCap.hasError('minValue')).toBe(true);
+
+    component.chargeForm.controls.chargeCalculationType.setValue(3);
+
+    expect(component.chargeForm.controls.minCap.value).toBeNull();
+    expect(component.chargeForm.controls.maxCap.value).toBeNull();
+    expect(component.chargeForm.controls.maxCap.errors).toBeNull();
+
+    component.chargeForm.controls.chargeCalculationType.setValue(2);
+    expect(component.chargeForm.controls.minCap.value).toBeNull();
+    expect(component.chargeForm.controls.maxCap.value).toBeNull();
+  });
+
+  it('clears caps when switching between supported loan calculation types', () => {
+    const component = createComponent(12);
+    component.chargeForm.controls.chargeCalculationType.setValue(2);
+    component.chargeForm.patchValue({ minCap: 10, maxCap: 100 });
+
+    component.chargeForm.controls.chargeCalculationType.setValue(5);
+
+    expect(component.showMinMaxCap()).toBe(true);
+    expect(component.chargeForm.controls.minCap.value).toBeNull();
+    expect(component.chargeForm.controls.maxCap.value).toBeNull();
+  });
+
   it('offers only Flat and % Amount', () => {
     const component = createComponent(17);
 

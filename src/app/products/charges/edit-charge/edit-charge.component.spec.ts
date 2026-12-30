@@ -57,6 +57,51 @@ describe('EditChargeComponent - down payment fee', () => {
     return component;
   }
 
+  it.each([
+    { calculationType: 1, supportsCaps: false },
+    { calculationType: 2, supportsCaps: true },
+    { calculationType: 3, supportsCaps: false },
+    { calculationType: 4, supportsCaps: false },
+    { calculationType: 5, supportsCaps: false }
+  ])(
+    'submits caps only when loan calculation type $calculationType supports them',
+    ({ calculationType, supportsCaps }) => {
+      const component = createComponent(calculationType === 5 ? 12 : 2, calculationType);
+      component.chargeForm.patchValue(
+        { chargeCalculationType: calculationType, minCap: 10, maxCap: 100 },
+        { emitEvent: false }
+      );
+
+      component.submit();
+
+      const request = TestBed.inject(ProductsService).updateCharge as jest.Mock;
+      const payload = request.mock.calls[0][1];
+      if (supportsCaps) {
+        expect(payload).toMatchObject({ minCap: 10, maxCap: 100 });
+      } else {
+        expect(payload).not.toHaveProperty('minCap');
+        expect(payload).not.toHaveProperty('maxCap');
+      }
+    }
+  );
+
+  it('clears stale caps and their validation errors when switching calculation types', () => {
+    const component = createComponent(2, 2);
+    component.chargeForm.controls.chargeCalculationType.setValue(2);
+    component.chargeForm.patchValue({ minCap: 100, maxCap: 10 });
+    expect(component.chargeForm.controls.maxCap.hasError('minValue')).toBe(true);
+
+    component.chargeForm.controls.chargeCalculationType.setValue(3);
+
+    expect(component.chargeForm.controls.minCap.value).toBeNull();
+    expect(component.chargeForm.controls.maxCap.value).toBeNull();
+    expect(component.chargeForm.controls.maxCap.errors).toBeNull();
+
+    component.chargeForm.controls.chargeCalculationType.setValue(2);
+    expect(component.chargeForm.controls.minCap.value).toBeNull();
+    expect(component.chargeForm.controls.maxCap.value).toBeNull();
+  });
+
   it('offers only Flat and % Amount for a down payment fee', () => {
     const component = createComponent(17);
 

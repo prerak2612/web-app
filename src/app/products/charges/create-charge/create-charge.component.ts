@@ -47,6 +47,7 @@ import {
   withdrawalFeeRulesPayload
 } from 'app/products/charges/models/withdrawal-fee-rules';
 import { WithdrawalFeeRulesFieldsComponent } from '../withdrawal-fee-rules-fields/withdrawal-fee-rules-fields.component';
+import { resetStaleChargeCaps, supportsChargeCaps } from '../models/charge-caps';
 
 /**
  * Create charge component.
@@ -128,6 +129,7 @@ export class CreateChargeComponent implements OnInit {
     this.setConditionalControls();
     addChargeAmortization(this.chargeForm, this.chargesTemplateData, this.destroyRef);
     addWithdrawalFeeRules(this.chargeForm, this.destroyRef);
+    resetStaleChargeCaps(this.chargeForm, 'create', this.destroyRef);
   }
 
   /**
@@ -271,23 +273,7 @@ export class CreateChargeComponent implements OnInit {
   }
 
   showMinMaxCap(): boolean {
-    const chargeAppliesTo = this.chargeForm.controls.chargeAppliesTo.value;
-    const chargeCalculationType = this.chargeForm.controls.chargeCalculationType.value;
-    const chargeTimeType = this.chargeForm.controls.chargeTimeType.value;
-
-    if (chargeAppliesTo === 1) {
-      return (
-        chargeCalculationType === 2 ||
-        chargeCalculationType === 3 ||
-        chargeCalculationType === 4 ||
-        chargeCalculationType === 5
-      );
-    } else if (chargeAppliesTo === 2) {
-      return (chargeTimeType === 16 || chargeTimeType === 5) && chargeCalculationType === 2;
-    } else if (chargeAppliesTo === 4) {
-      return (chargeTimeType === 14 || chargeTimeType === 15) && chargeCalculationType === 2;
-    }
-    return false;
+    return supportsChargeCaps(this.chargeForm, 'create');
   }
 
   /**
@@ -417,10 +403,10 @@ export class CreateChargeComponent implements OnInit {
     if (!data.taxGroupId) {
       delete data.taxGroupId;
     }
-    if (!data.minCap) {
+    if (!this.showMinMaxCap() || !data.minCap) {
       delete data.minCap;
     }
-    if (!data.maxCap) {
+    if (!this.showMinMaxCap() || !data.maxCap) {
       delete data.maxCap;
     }
     this.productsService.createCharge(data).subscribe((response: any) => {
